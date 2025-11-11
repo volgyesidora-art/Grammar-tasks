@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>B2 Nyelvtani Gyakorló — mobilbarát egyfájlos app</title>
+  <style>
+    :root{--bg:#fbfdff;--card:#fff;--accent:#0ea5e9;--muted:#6b7280;--radius:12px}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial;background:linear-gradient(180deg,#f7fbff, #f3f7fb);color:#0f172a;padding:18px}
+    .container{max-width:900px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{font-size:18px;margin:0}
+    p.lead{margin:6px 0 18px;color:var(--muted)}
+
+    .card{background:var(--card);border-radius:var(--radius);padding:14px;box-shadow:0 6px 18px rgba(2,6,23,0.06);margin-bottom:12px}
+    label{display:block;font-weight:600;margin-bottom:6px}
+    input[type=text],input[type=password],textarea,select{width:100%;padding:10px;border-radius:10px;border:1px solid #e6eef6}
+    .row{display:flex;gap:10px}
+    .row.column{flex-direction:column}
+    button{background:var(--accent);color:white;padding:10px 12px;border-radius:10px;border:0;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(14,165,233,0.12)}
+    .muted{color:var(--muted);font-size:13px}
+    .small{font-size:13px;color:var(--muted)}
+    .center{text-align:center}
+    .hidden{display:none}
+
+    /* responsive */
+    @media(min-width:720px){
+      .grid{display:grid;grid-template-columns:1fr 360px;gap:14px}
+    }
+
+    /* quiz styles */
+    .question{margin-bottom:12px}
+    .choices button{display:block;width:100%;text-align:left;margin-bottom:8px;padding:8px;border-radius:8px;border:1px solid #eef6fb;background:#fbfeff}
+    .choice.correct{border-color:#10b981;background:#ecfdf5}
+    .choice.wrong{border-color:#f43f5e;background:#fff1f2}
+    .status{padding:8px;border-radius:8px;margin-top:8px}
+    .status.good{background:#ecfdf5;border:1px solid #10b981}
+    .status.bad{background:#fff1f2;border:1px solid #f43f5e}
+
+    footer{margin-top:18px;font-size:13px;color:var(--muted);text-align:center}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>B2 nyelvtan — gyakorló felület</h1>
+        <p class="lead">16 éveseknek készült, B2 szintű gyakorlatok: igeidők és kifejezések ismétlése — mobilról is elérhető.</p>
+      </div>
+      <div class="small">Offline, egyfájlos</div>
+    </header>
+
+    <div class="grid">
+      <main>
+        <section id="accessSection" class="card">
+          <div id="teacherControls">
+            <label>Tanári beállítások — Admin jelszóval</label>
+            <div class="row">
+              <input id="adminPass" type="password" placeholder="Admin jelszó (alap: teachme)">
+              <button id="enterAdmin">Belépés</button>
+            </div>
+            <div class="small" style="margin-top:8px">Belépés után megadhatod a tanulók számára használandó hozzáférési kódot (a kód a helyi böngészőben tárolódik).</div>
+            <div id="adminPanel" class="hidden" style="margin-top:10px">
+              <label>Osztály kód beállítása</label>
+              <div class="row">
+                <input id="classCodeSet" type="text" placeholder="Pl. 7A-okt-2025">
+                <button id="saveCode">Mentés</button>
+              </div>
+              <div class="small" style="margin-top:8px">Megjegyzés: ez egyszerű kliens-oldali védelem — oktatási célra megfelelő.</div>
+              <div style="margin-top:10px">
+                <button id="logoutAdmin" class="ghost">Kilép admin módból</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="studentLogin" style="margin-top:12px">
+            <label>Diák bejelentkezés</label>
+            <div class="row">
+              <input id="studentCode" type="text" placeholder="Add meg az osztálykódot">
+              <button id="joinBtn">Belép</button>
+            </div>
+            <div id="loginMsg" class="small" style="margin-top:8px">Ha nincs kódod, kérd a tanártól.</div>
+          </div>
+        </section>
+
+        <section id="quizSection" class="card hidden">
+          <div class="row" style="justify-content:space-between;align-items:center">
+            <div><strong id="welcomeName">Üdv!</strong><div class="small" id="showClassCode"></div></div>
+            <div class="small">Pontszám: <span id="score">0</span>/<span id="total">0</span></div>
+          </div>
+
+          <hr style="margin:12px 0">
+          <div id="quizArea"></div>
+
+          <div style="margin-top:10px" class="row">
+            <button id="nextBtn" class="ghost">Következő kérdés</button>
+            <button id="finishBtn">Befejezés</button>
+            <button id="exitBtn" class="ghost">Kilépés</button>
+          </div>
+        </section>
+
+        <section id="resultSection" class="card hidden">
+          <h3>Eredmény</h3>
+          <div id="resultSummary"></div>
+          <div style="margin-top:10px" class="row">
+            <button id="retryBtn">Újra</button>
+            <button id="backToLogin" class="ghost">Vissza a belépésre</button>
+          </div>
+        </section>
+      </main>
+
+      <aside>
+        <section class="card">
+          <h3>Fedett témák</h3>
+          <ul class="small">
+            <li>Present Simple vs Present Continuous</li>
+            <li>Past Simple vs Past Continuous</li>
+            <li>Future: will vs be going to</li>
+            <li>Present Perfect (egyszerű és folyamatos formák nélkülözve)</li>
+          </ul>
+          <p class="small">Minden kérdés rövid magyarázattal és helyes válasszal. A kérdések véletlenszerű sorrendben jelennek meg.</p>
+        </section>
+
+        <section class="card">
+          <h3>Használat</h3>
+          <ol class="small">
+            <li>Tanár: Belép admin jelszóval, állítsd be az osztálykódot.</li>
+            <li>Diák: A kód megadásával elérhetik a feladatokat a telefonon.</li>
+            <li>A felület teljesen offline, fájl megosztásával működik (pl. feltöltés Moodle-ra vagy QR-kód megosztása).</li>
+          </ol>
+        </section>
+      </aside>
+    </div>
+
+    <footer>
+      <div class="small">Készült: egyszerű, oktatási célú eszköz. A kliens-oldali kód nem alkalmas érzékeny adatok védelmére.</div>
+    </footer>
+  </div>
+
+<script>
+// ------ KONFIGURÁCIÓ ------
+const ADMIN_PASSWORD = 'teachme'; // szerkeszthető a fájlban, vagy változtasd meg tanári igény szerint
+// ---------------------------
+
+// Kérdések: tömb, mindegyik kérdéshez tartozik: {id, tense, type, prompt, choices (ha MC), answer, explanation}
+const questionBank = [
+  // Present Simple / Continuous
+  {id:1, tense:'present', type:'mc', prompt:'I ____ to school every day.', choices:['am going','go','going','went'], answer:1, explanation:'Rutinra a present simple (go).'},
+  {id:2, tense:'present', type:'mc', prompt:'She ____TV right now.', choices:['watches','is watching','watched','watching'], answer:1, explanation:'Most történik: present continuous.'},
+  {id:3, tense:'present', type:'fill', prompt:'(I / usually / have) coffee in the morning.', answer:'have', explanation:'Heard of habits → present simple: have.'},
+
+  // Past Simple / Past Continuous
+  {id:4, tense:'past', type:'mc', prompt:'While I ____ (read), the phone rang.', choices:['read','was reading','am reading','have read'], answer:1, explanation:'Időben folyamatban lévő cselekvés: past continuous.'},
+  {id:5, tense:'past', type:'mc', prompt:'He ____ to Paris last year.', choices:['go','went','is going','has gone'], answer:1, explanation:'Időponttal zárt múlt: past simple.'},
+  {id:6, tense:'past', type:'fill', prompt:'(they / not / arrive) ____ before midnight.', answer:'did not arrive', explanation:'Past simple tagadás.'},
+
+  // Future: will / be going to
+  {id:7, tense:'future', type:'mc', prompt:'I think it ____ rain tomorrow.', choices:['is going to','will','rains','would'], answer:1, explanation:'Jóslat: „I think” után gyakori: will.'},
+  {id:8, tense:'future', type:'mc', prompt:'Look at those clouds — it ____ rain.', choices:['is going to','will','is raining','rained'], answer:0, explanation:'Jel a tervezett eseményre: „it is going to rain”.'},
+  {id:9, tense:'future', type:'fill', prompt:'(we / visit) ____ our grandparents next week (plans).', answer:'are going to visit', explanation:'Előre eltervezett esemény → be going to.'},
+
+  // Present Perfect
+  {id:10, tense:'perfect', type:'mc', prompt:'She ____ already ____ that movie.', choices:['has seen','saw','is seeing','sawed'], answer:0, explanation:'Present perfect: has seen.'},
+  {id:11, tense:'perfect', type:'fill', prompt:'(I / ever / be) ____ to London?', answer:'have you ever been', explanation:'Kérdés a present perfect egyszerű használatára.'}
+];
+
+// ---------- APP STATE ----------
+let currentUser = null; // {role:'student', name:..., classCode:...}
+let questions = []; // a sorban megjelenő kérdések
+let currentIndex = 0;
+let score = 0;
+
+// ---------- UI elemek ----------
+const adminPass = document.getElementById('adminPass');
+const enterAdmin = document.getElementById('enterAdmin');
+const adminPanel = document.getElementById('adminPanel');
+const classCodeSet = document.getElementById('classCodeSet');
+const saveCode = document.getElementById('saveCode');
+const logoutAdmin = document.getElementById('logoutAdmin');
+const studentCode = document.getElementById('studentCode');
+const joinBtn = document.getElementById('joinBtn');
+const accessSection = document.getElementById('accessSection');
+const quizSection = document.getElementById('quizSection');
+const quizArea = document.getElementById('quizArea');
+const nextBtn = document.getElementById('nextBtn');
+const finishBtn = document.getElementById('finishBtn');
+const exitBtn = document.getElementById('exitBtn');
+const resultSection = document.getElementById('resultSection');
+const resultSummary = document.getElementById('resultSummary');
+const retryBtn = document.getElementById('retryBtn');
+const backToLogin = document.getElementById('backToLogin');
+const scoreSpan = document.getElementById('score');
+const totalSpan = document.getElementById('total');
+const showClassCode = document.getElementById('showClassCode');
+const welcomeName = document.getElementById('welcomeName');
+
+// ---------- Helpers ----------
+function rndShuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+}
+
+function simpleTrim(s){return (s||'').toString().trim().replace(/\s+/g,' ')}
+
+// ---------- Admin actions ----------
+enterAdmin.addEventListener('click', ()=>{
+  const pass = adminPass.value || '';
+  if(pass === ADMIN_PASSWORD){
+    adminPanel.classList.remove('hidden');
+    adminPass.value = '';
+    alert('Admin módban vagy. Add meg az osztálykódot, amit a diákokkal megosztasz.');
+  } else {
+    alert('Helytelen admin jelszó.');
+  }
+});
+
+saveCode.addEventListener('click', ()=>{
+  const code = simpleTrim(classCodeSet.value);
+  if(!code){ alert('Adj meg egy érvényes kódot.'); return; }
+  localStorage.setItem('classAccessCode', code);
+  classCodeSet.value = '';
+  alert('Osztálykód elmentve: ' + code + '\nA diákok mostantól ezzel a kóddal léphetnek be.');
+});
+
+logoutAdmin.addEventListener('click', ()=>{ adminPanel.classList.add('hidden'); });
+
+// ---------- Student login ----------
+joinBtn.addEventListener('click', ()=>{
+  const entered = simpleTrim(studentCode.value);
+  const stored = localStorage.getItem('classAccessCode');
+  if(!entered){ alert('Írd be a kódot!'); return; }
+  if(!stored){ alert('Nincs beállítva osztálykód — a tanár még nem mentett kódot.'); return; }
+  if(entered !== stored){ alert('Helytelen kód.'); return; }
+  // belépés
+  currentUser = {role:'student', name: 'Diák', classCode: entered};
+  startQuiz();
+});
+
+// ---------- Quiz flow ----------
+function startQuiz(){
+  accessSection.classList.add('hidden');
+  quizSection.classList.remove('hidden');
+  resultSection.classList.add('hidden');
+  welcomeName.textContent = 'Üdvözlünk! Gyakorolj biztonságosan.';
+  showClassCode.textContent = 'Osztálykód: ' + (currentUser?currentUser.classCode:'');
+
+  // előkészítés: kérdések random kiválasztása — mindegyik téma legalább 2 kérdés
+  const shuffledBank = [...questionBank];
+  rndShuffle(shuffledBank);
+  // vegyünk maximum 8 kérdést (rövid gyakorlás), de kérhetsz több..
+  questions = shuffledBank.slice(0, 8);
+  rndShuffle(questions);
+  currentIndex = 0;
+  score = 0;
+  scoreSpan.textContent = score;
+  totalSpan.textContent = questions.length;
+  renderQuestion();
+}
+
+function renderQuestion(){
+  quizArea.innerHTML = '';
+  if(currentIndex >= questions.length){
+    finishQuiz();
+    return;
+  }
+  const q = questions[currentIndex];
+  const qDiv = document.createElement('div'); qDiv.className='question';
+  const title = document.createElement('div'); title.innerHTML = `<strong>(${currentIndex+1}/${questions.length})</strong> — ${escapeHtml(q.prompt)}`;
+  qDiv.appendChild(title);
+
+  if(q.type === 'mc'){
+    const choicesDiv = document.createElement('div'); choicesDiv.className='choices';
+    q.choices.forEach((c,i)=>{
+      const btn = document.createElement('button'); btn.className='choice'; btn.textContent = c;
+      btn.addEventListener('click', ()=> handleChoice(btn,i,q));
+      choicesDiv.appendChild(btn);
+    });
+    qDiv.appendChild(choicesDiv);
+  } else if(q.type === 'fill'){
+    const input = document.createElement('input'); input.type='text'; input.placeholder='Írd be a hiányzó szót vagy kifejezést';
+    const sub = document.createElement('div'); sub.style.marginTop='8px';
+    const check = document.createElement('button'); check.textContent='Ellenőrzés';
+    check.addEventListener('click', ()=> handleFill(input,q,check));
+    sub.appendChild(input); sub.appendChild(check);
+    qDiv.appendChild(sub);
+  }
+
+  quizArea.appendChild(qDiv);
+}
+
+function handleChoice(btn,index,q){
+  // letiltjuk a többi gombot
+  const buttons = document.querySelectorAll('.choice');
+  buttons.forEach(b=>b.disabled=true);
+  if(index === q.answer){
+    btn.classList.add('correct');
+    score += 1;
+    showFeedback(true,q.explanation);
+  } else {
+    btn.classList.add('wrong');
+    // jelöljük a helyes választ
+    buttons[q.answer].classList.add('correct');
+    showFeedback(false,q.explanation);
+  }
+  scoreSpan.textContent = score;
+}
+
+function handleFill(input,q,btn){
+  const user = simpleTrim(input.value).toLowerCase();
+  if(!user){ alert('Írj valamit!'); return; }
+  btn.disabled = true;
+  const normalizedAnswer = q.answer.toLowerCase();
+  if(user === normalizedAnswer){
+    input.disabled = true;
+    score += 1;
+    showFeedback(true,q.explanation);
+  } else {
+    input.disabled = true;
+    showFeedback(false, 'Helyes válasz: ' + q.answer + '\nMagyarázat: ' + q.explanation);
+  }
+  scoreSpan.textContent = score;
+}
+
+function showFeedback(correct, text){
+  const st = document.createElement('div'); st.className = 'status ' + (correct? 'good':'bad');
+  st.textContent = (correct? 'Helyes! ':'Helytelen. ') + ' ' + text;
+  quizArea.appendChild(st);
+}
+
+nextBtn.addEventListener('click', ()=>{
+  currentIndex +=1; renderQuestion();
+});
+
+finishBtn.addEventListener('click', ()=>{
+  finishQuiz();
+});
+
+exitBtn.addEventListener('click', ()=>{
+  if(confirm('Biztos kilépsz? Az eredmény elveszik.')){
+    location.reload();
+  }
+});
+
+function finishQuiz(){
+  quizSection.classList.add('hidden');
+  resultSection.classList.remove('hidden');
+  resultSummary.innerHTML = `<p class=\"small\">Végső pontszám: <strong>${score}</strong> / ${questions.length}</p>`;
+  // rövid visszajelzés
+  const perc = Math.round(score / questions.length * 100);
+  let msg = '';
+  if(perc >= 80) msg = 'Kiváló! Jó megértés.';
+  else if(perc >= 50) msg = 'Elfogadható, érdemes ismételni bizonyos témákat.';
+  else msg = 'Gyakorlás javasolt: térj vissza az igeidők magyarázatához.';
+  resultSummary.innerHTML += `<p class=\"small\">${msg}</p>`;
+}
+
+retryBtn.addEventListener('click', ()=> startQuiz());
+backToLogin.addEventListener('click', ()=> location.reload());
+
+// util
+function escapeHtml(s){ return (s||'').toString().replace(/[&<>\"]+/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]||c)); }
+
+</script>
+</body>
+</html>
